@@ -69,21 +69,19 @@ Projektets filer:
 | `check-time.py` | Listar vardagar som saknar starttid |
 | `insert-time.py`, `update2026.sh` | Skriver in tiderna i kalkylarket (`.ods`) |
 
-### 3.3 Bygg och installera binären
+### 3.3 Bygg binären
 
 ```bash
 cd ~/Projects/tidslogg
 cargo build --release
-
-# Install the binary where the service file expects it
-mkdir -p ~/.local/bin
-install -m 755 target/release/tidslogg ~/.local/bin/tidslogg
 ```
+
+Binären hamnar i `~/Projects/tidslogg/target/release/tidslogg`. Service-filen pekar direkt dit, så ingen separat installation behövs. Efter en ombyggnad räcker det att starta om tjänsten (`systemctl --user restart tidslogg.service`).
 
 Snabbtest (avbryt med Ctrl+C) – ska skriva ut `Startar med skärmlås-detektering` och sedan skapa/uppdatera `~/tidslogg.txt` en minut senare om det är en vardag:
 
 ```bash
-~/.local/bin/tidslogg
+./target/release/tidslogg
 ```
 
 ### 3.4 Skapa service-filen
@@ -92,20 +90,20 @@ Användartjänster ligger i `~/.config/systemd/user/`. Skapa filen `~/.config/sy
 
 ```ini
 [Unit]
-Description=Tidslogg - log first and last activity per weekday
+Description=Loggar användaraktivitet veckovis till tidslogg.txt
+After=graphical-session.target
 
 [Service]
-# %h expands to the user's home directory
-ExecStart=%h/.local/bin/tidslogg
-# Restart if the program exits (e.g. the session bus was not ready yet)
-Restart=on-failure
+# Make sure the path points to your compiled binary
+ExecStart=/home/thomas/Projects/tidslogg/target/release/tidslogg
+Restart=always
 RestartSec=10
 
 [Install]
 WantedBy=default.target
 ```
 
-> **Obs:** Detta är en rekonstruktion av service-filen, inte originalet. Se avsnitt 6 för hur du hittar den riktiga filen på den gamla datorn.
+Ändra användarnamnet i `ExecStart` om det inte är `thomas` på den nya datorn. Binären måste finnas (se 3.3) innan tjänsten startas.
 
 ### 3.5 Aktivera och starta
 
@@ -212,26 +210,16 @@ Tjänsten kördes utan en användarsession. Starta den som den inloggade använd
 **Tjänsten ska köras även utan inloggning?**
 Det ska den inte. Programmet behöver GNOME-sessionen för att mäta aktivitet, så den startar vid inloggning (inte via `loginctl enable-linger`).
 
-## 6. Hitta service-filen på den gamla datorn
+## 6. Var ligger service-filen?
 
-Om du vill kopiera originalet i stället för att använda mallen i 3.4:
+Originalet ligger i `~/.config/systemd/user/tidslogg.service` (innehållet står i 3.4). Om du vill kontrollera på en dator där den redan finns:
 
 ```bash
 # Print the unit file and the path it was loaded from
 systemctl --user cat tidslogg.service
-
-# Or show just the file path
-systemctl --user show -p FragmentPath tidslogg.service
-
-# Fallback: search the usual locations
-ls ~/.config/systemd/user/ /etc/systemd/user/ /usr/lib/systemd/user/ 2>/dev/null
 ```
 
-Den ligger med stor sannolikhet i `~/.config/systemd/user/tidslogg.service`. Klistra in innehållet här så blir guiden komplett:
-
-```ini
-# Paste the original tidslogg.service here
-```
+Spara gärna en kopia i projektmappen (t.ex. `~/Projects/tidslogg/tidslogg.service`) så följer den med nästa gång projektet flyttas.
 
 ## 7. Snabbreferens (ny dator, kortversion)
 
@@ -241,7 +229,6 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh && source ~/.carg
 
 cd ~/Projects/tidslogg
 cargo build --release
-install -D -m 755 target/release/tidslogg ~/.local/bin/tidslogg
 
 # Create ~/.config/systemd/user/tidslogg.service (see section 3.4)
 systemctl --user daemon-reload

@@ -1,0 +1,13 @@
+[Unit]
+Description=Loggar användaraktivitet veckovis till tidslogg.txt
+After=graphical-session.target
+
+[Service]
+# Se till att sökvägen pekar på din kompilerade binärfil
+ExecStart=/home/thomas/Projects/tidslogg/target/release/tidslogg
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+
